@@ -1,0 +1,36 @@
+; Options for the eZ80 compiler port.
+; Copyright (C) 2026 Free Software Foundation, Inc.
+
+HeaderInclude
+config/ez80/ez80-opts.h
+
+madl
+Target RejectNegative InverseMask(Z80_MODE)
+Generate 24-bit ADL-mode code (default).
+
+mz80
+Target RejectNegative Mask(Z80_MODE)
+Generate 16-bit Z80-mode code (deferred to Phase 6).
+
+mcpu=
+Target RejectNegative Joined ToLower Enum(ez80_cpu) Var(ez80_cpu_option) Init(EZ80_CPU_F91)
+-mcpu=CPU	Select the target eZ80 CPU variant.
+
+Enum
+Name(ez80_cpu) Type(enum ez80_cpu_type)
+Known eZ80 CPU variants (for use with -mcpu=):
+
+EnumValue
+Enum(ez80_cpu) String(ez80f91) Value(EZ80_CPU_F91)
+
+EnumValue
+Enum(ez80_cpu) String(ez80f92) Value(EZ80_CPU_F92)
+
+EnumValue
+Enum(ez80_cpu) String(ez80f93) Value(EZ80_CPU_F93)
+
+EnumValue
+Enum(ez80_cpu) String(ez80l92) Value(EZ80_CPU_L92)
+
+EnumValue
+Enum(ez80_cpu) String(ez80190) Value(EZ80_CPU_190)

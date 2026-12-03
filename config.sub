@@ -1276,7 +1276,7 @@ case $cpu-$vendor in
 			| x86 | x86_64 | xc16x | xgate | xps100 \
 			| xstormy16 | xtensa* \
 			| ymp \
-			| z8k | z80)
+			| ez80 | z8k | z80)
 				;;
 
 			*)

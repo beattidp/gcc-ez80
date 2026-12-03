@@ -1,0 +1,2 @@
+# Makefile fragment for the eZ80 GCC backend.
+# Multilib rules (ADL vs Z80) will be added in Phase 6.

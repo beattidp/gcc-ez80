@@ -1,0 +1,10 @@
+/* Machine modes for the eZ80 backend.
+   Copyright (C) 2026 Free Software Foundation, Inc.  */
+
+/* Native 24-bit (3-byte) integer and pointer mode for ADL mode.  */
+FRACTIONAL_INT_MODE (PSI, 24, 3);
+
+/* Explicit condition-code modes for non-uniform eZ80 flag updates.  */
+CC_MODE (CC_Z);
+CC_MODE (CC_C);
+CC_MODE (CC_ZN);

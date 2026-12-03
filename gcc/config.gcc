@@ -400,6 +400,9 @@ bpf-*-*)
 frv*)	cpu_type=frv
 	extra_options="${extra_options} g.opt"
 	;;
+ez80*)	cpu_type=ez80
+	target_has_targetm_common=no
+	;;
 ft32*)	cpu_type=ft32
 	target_has_targetm_common=no
 	;;
@@ -1769,6 +1772,13 @@ frv-*-*linux*)
 	tm_file="elfos.h ${tm_file} \
 	         gnu-user.h linux.h glibc-stdint.h frv/linux.h"
 	tmake_file="${tmake_file} frv/t-frv frv/t-linux"
+	;;
+ez80-*-elf*)
+	gas=yes
+	gnu_ld=yes
+	tm_file="elfos.h newlib-stdint.h ${tm_file}"
+	tmake_file="${tmake_file} ez80/t-ez80"
+	use_gcc_stdint=wrap
 	;;
 ft32-*-elf)
 	gas=yes
