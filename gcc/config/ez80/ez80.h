@@ -199,6 +199,7 @@ enum reg_class
   IX_REGS,
   IY_REGS,
   INDEX_REGS,
+  SP_REGS,
   ADDR_REGS,
   GENERAL_REGS,
   CC_REGS,
@@ -219,6 +220,7 @@ enum reg_class
     "IX_REGS",							\
     "IY_REGS",							\
     "INDEX_REGS",						\
+    "SP_REGS",							\
     "ADDR_REGS",						\
     "GENERAL_REGS",						\
     "CC_REGS",							\
@@ -235,6 +237,7 @@ enum reg_class
     { 0x00001c00 }, /* IX_REGS      */				\
     { 0x0000e000 }, /* IY_REGS      */				\
     { 0x0000fc00 }, /* INDEX_REGS   */				\
+    { 0x00070000 }, /* SP_REGS      */				\
     { 0x01f8fc0e }, /* ADDR_REGS    */				\
     { 0x01ffffff }, /* GENERAL_REGS */				\
     { 0x02000000 }, /* CC_REGS      */				\
@@ -248,6 +251,7 @@ enum reg_class
    : (REGNO) >= 7 && (REGNO) <= 9 ? BC_REGS			\
    : (REGNO) >= 10 && (REGNO) <= 12 ? IX_REGS			\
    : (REGNO) >= 13 && (REGNO) <= 15 ? IY_REGS			\
+   : (REGNO) >= 16 && (REGNO) <= 18 ? SP_REGS			\
    : (REGNO) == FLAGS_REGNUM ? CC_REGS				\
    : GENERAL_REGS)
 

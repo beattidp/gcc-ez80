@@ -27,6 +27,12 @@
 (define_register_constraint "q" "QI_REGS"
   "Any 8-bit register (@code{A}, @code{B}, @code{C}, @code{D}, @code{E}, @code{H}, @code{L}).")
 
+(define_register_constraint "S" "SP_REGS"
+  "The stack pointer register @code{SP}.")
+
+(define_register_constraint "z" "ADDR_REGS"
+  "Base address registers (@code{HL}, @code{IX}, @code{IY}).")
+
 ;; Immediate constraints
 
 (define_constraint "I"
@@ -44,12 +50,19 @@
 (define_memory_constraint "U"
   "Indexed memory through @code{IX} or @code{IY} with signed 8-bit displacement."
   (and (match_code "mem")
-       (match_test "GET_CODE (XEXP (op, 0)) == PLUS
-		    && REG_P (XEXP (XEXP (op, 0), 0))
-		    && (REGNO (XEXP (XEXP (op, 0), 0)) == REG_IX
-			|| REGNO (XEXP (XEXP (op, 0), 0)) == REG_IY)
-		    && CONST_INT_P (XEXP (XEXP (op, 0), 1))
-		    && IN_RANGE (INTVAL (XEXP (XEXP (op, 0), 1)), -128, 125)")))
+       (ior (and (match_test "REG_P (XEXP (op, 0))")
+		 (match_test "REGNO (XEXP (op, 0)) == REG_IX
+			      || REGNO (XEXP (op, 0)) == REG_IY
+			      || REGNO (XEXP (op, 0)) == FRAME_POINTER_REGNUM
+			      || REGNO (XEXP (op, 0)) == ARG_POINTER_REGNUM"))
+	    (match_test "GET_CODE (XEXP (op, 0)) == PLUS
+			 && REG_P (XEXP (XEXP (op, 0), 0))
+			 && (REGNO (XEXP (XEXP (op, 0), 0)) == REG_IX
+			     || REGNO (XEXP (XEXP (op, 0), 0)) == REG_IY
+			     || REGNO (XEXP (XEXP (op, 0), 0)) == FRAME_POINTER_REGNUM
+			     || REGNO (XEXP (XEXP (op, 0), 0)) == ARG_POINTER_REGNUM)
+			 && CONST_INT_P (XEXP (XEXP (op, 0), 1))
+			 && IN_RANGE (INTVAL (XEXP (XEXP (op, 0), 1)), -128, 125)"))))
 
 (define_memory_constraint "Q"
   "Direct 24-bit absolute memory address."

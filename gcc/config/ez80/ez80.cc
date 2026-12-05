@@ -213,7 +213,10 @@ ez80_print_operand_address (FILE *file, machine_mode, rtx x)
   switch (GET_CODE (x))
     {
     case REG:
-      fputs (ez80_pair_reg_name (REGNO (x)), file);
+      if (REGNO (x) == REG_IX || REGNO (x) == REG_IY)
+	fprintf (file, "%s+0", ez80_pair_reg_name (REGNO (x)));
+      else
+	fputs (ez80_pair_reg_name (REGNO (x)), file);
       break;
 
     case PLUS:
@@ -240,6 +243,12 @@ ez80_print_operand_address (FILE *file, machine_mode, rtx x)
 static void
 ez80_print_operand (FILE *file, rtx x, int code)
 {
+  if (code == 'P')
+    {
+      output_addr_const (file, x);
+      return;
+    }
+
   if (code != 0)
     {
       output_operand_lossage ("invalid operand modifier '%c'", code);
@@ -453,6 +462,86 @@ ez80_expand_epilogue (void)
     }
 
   emit_jump_insn (gen_ez80_return_internal ());
+}
+
+const char *
+ez80_output_push_qi (rtx op)
+{
+  unsigned int regno = REGNO (op);
+  if (regno == 1)
+    return "push\thl";
+  if (regno == 4)
+    return "push\tde";
+  if (regno == 7)
+    return "push\tbc";
+  return "push\thl\n\tld\tl, %0\n\tex\t(sp), hl";
+}
+
+const char *
+ez80_output_add_sp (rtx imm)
+{
+  HOST_WIDE_INT n = INTVAL (imm);
+  if (n == 0)
+    return "";
+  if (n == 3)
+    return "pop\tbc";
+  if (n == 6)
+    return "pop\tbc\n\tpop\tbc";
+  if (n == 9)
+    return "pop\tbc\n\tpop\tbc\n\tpop\tbc";
+  return "ld\tiy, %2\n\tadd\tiy, sp\n\tld\tsp, iy";
+}
+
+const char *
+ez80_output_psi_bitwise (const char *op_mnemonic)
+{
+  static char buf[256];
+  snprintf (buf, sizeof (buf),
+	    "push\thl\n\t"
+	    "push\tde\n\t"
+	    "ld\tiy, 0\n\t"
+	    "add\tiy, sp\n\t"
+	    "ld\ta, (iy+3)\n\t%s\ta, (iy+0)\n\tld\t(iy+3), a\n\t"
+	    "ld\ta, (iy+4)\n\t%s\ta, (iy+1)\n\tld\t(iy+4), a\n\t"
+	    "ld\ta, (iy+5)\n\t%s\ta, (iy+2)\n\tld\t(iy+5), a\n\t"
+	    "pop\tde\n\t"
+	    "pop\thl",
+	    op_mnemonic, op_mnemonic, op_mnemonic);
+  return buf;
+}
+
+const char *
+ez80_output_cbranch (enum rtx_code code, rtx label ATTRIBUTE_UNUSED)
+{
+  switch (code)
+    {
+    case EQ:  return "jp\tz, %l1";
+    case NE:  return "jp\tnz, %l1";
+    case LTU: return "jp\tc, %l1";
+    case GEU: return "jp\tnc, %l1";
+    case LEU: return "jp\tz, %l1\n\tjp\tc, %l1";
+    case GTU: return "jr\tz, .Lsb_end_%=\n\tjp\tnc, %l1\n.Lsb_end_%=:";
+    case LT:
+      return "jp\tpe, .Lsb_ovf_%=\n\tjp\tm, %l1\n\tjr\t.Lsb_end_%=\n"
+	     ".Lsb_ovf_%=:\n\tjp\tp, %l1\n"
+	     ".Lsb_end_%=:";
+    case GE:
+      return "jp\tpe, .Lsb_ovf_%=\n\tjp\tp, %l1\n\tjr\t.Lsb_end_%=\n"
+	     ".Lsb_ovf_%=:\n\tjp\tm, %l1\n"
+	     ".Lsb_end_%=:";
+    case LE:
+      return "jp\tz, %l1\n\t"
+	     "jp\tpe, .Lsb_ovf_%=\n\tjp\tm, %l1\n\tjr\t.Lsb_end_%=\n"
+	     ".Lsb_ovf_%=:\n\tjp\tp, %l1\n"
+	     ".Lsb_end_%=:";
+    case GT:
+      return "jr\tz, .Lsb_end_%=\n\t"
+	     "jp\tpe, .Lsb_ovf_%=\n\tjp\tp, %l1\n\tjr\t.Lsb_end_%=\n"
+	     ".Lsb_ovf_%=:\n\tjp\tm, %l1\n"
+	     ".Lsb_end_%=:";
+    default:
+      gcc_unreachable ();
+    }
 }
 
 /* Target hook table.  */
