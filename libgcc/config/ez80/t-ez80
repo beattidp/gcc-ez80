@@ -4,8 +4,11 @@ LIB1ASMSRC = ez80/lib1funcs.S
 LIB1ASMFUNCS = \
 	_mulpsi3 \
 	_udivmodpsi4 \
+	_udivmodhi4 \
+	_udivmodqi4 \
 	_mulsi3 \
 	_udivmodsi4 \
+	_divmoddi4 \
 	_ashldi3 \
 	_lshrdi3 \
 	_ashrdi3
@@ -28,3 +31,5 @@ LIB2FUNCS_EXCLUDE = \
 LIB2ADDEH =
 LIB2ADDEHSTATIC =
 LIB2ADDEHSHARED =
+
+LIB2ADD += $(srcdir)/config/ez80/bitops.c

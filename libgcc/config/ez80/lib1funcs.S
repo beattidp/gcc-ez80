@@ -733,3 +733,333 @@ ___ashrdi3:
 	ret
 	.size	___ashrdi3, .-___ashrdi3
 #endif
+
+; =========================================================================
+; 16-bit division & modulo: ___udivhi3, ___umodhi3, ___divhi3, ___modhi3
+; =========================================================================
+#ifdef L_udivmodhi4
+	.globl	___udivhi3
+	.globl	___umodhi3
+	.globl	___divhi3
+	.globl	___modhi3
+	.type	___udivhi3, @function
+	.type	___umodhi3, @function
+	.type	___divhi3, @function
+	.type	___modhi3, @function
+
+___udivhi3:
+	push	ix
+	ld	ix, 0
+	add	ix, sp
+	ld	hl, 0
+	ld.s	hl, (ix+9)
+	push	hl
+	ld	hl, 0
+	ld.s	hl, (ix+6)
+	push	hl
+	call	___udivpsi3
+	pop	bc
+	pop	bc
+	pop	ix
+	ret
+	.size	___udivhi3, .-___udivhi3
+
+___umodhi3:
+	push	ix
+	ld	ix, 0
+	add	ix, sp
+	ld	hl, 0
+	ld.s	hl, (ix+9)
+	push	hl
+	ld	hl, 0
+	ld.s	hl, (ix+6)
+	push	hl
+	call	___umodpsi3
+	pop	bc
+	pop	bc
+	pop	ix
+	ret
+	.size	___umodhi3, .-___umodhi3
+
+___divhi3:
+	push	ix
+	ld	ix, 0
+	add	ix, sp
+	ld	hl, (ix+9)
+	ld	a, h
+	rla
+	sbc	a, a
+	push	hl
+	ld	iy, 0
+	add	iy, sp
+	ld	(iy+2), a
+	ld	hl, (ix+6)
+	ld	a, h
+	rla
+	sbc	a, a
+	push	hl
+	ld	iy, 0
+	add	iy, sp
+	ld	(iy+2), a
+	call	___divpsi3
+	pop	bc
+	pop	bc
+	pop	ix
+	ret
+	.size	___divhi3, .-___divhi3
+
+___modhi3:
+	push	ix
+	ld	ix, 0
+	add	ix, sp
+	ld	hl, (ix+9)
+	ld	a, h
+	rla
+	sbc	a, a
+	push	hl
+	ld	iy, 0
+	add	iy, sp
+	ld	(iy+2), a
+	ld	hl, (ix+6)
+	ld	a, h
+	rla
+	sbc	a, a
+	push	hl
+	ld	iy, 0
+	add	iy, sp
+	ld	(iy+2), a
+	call	___modpsi3
+	pop	bc
+	pop	bc
+	pop	ix
+	ret
+	.size	___modhi3, .-___modhi3
+#endif
+
+; =========================================================================
+; 8-bit division & modulo: ___udivqi3, ___umodqi3, ___divqi3, ___modqi3
+;   Returns QImode result in A.
+; =========================================================================
+#ifdef L_udivmodqi4
+	.globl	___udivqi3
+	.globl	___umodqi3
+	.globl	___divqi3
+	.globl	___modqi3
+	.type	___udivqi3, @function
+	.type	___umodqi3, @function
+	.type	___divqi3, @function
+	.type	___modqi3, @function
+
+___udivqi3:
+	push	ix
+	ld	ix, 0
+	add	ix, sp
+	ld	hl, 0
+	ld	l, (ix+9)
+	push	hl
+	ld	hl, 0
+	ld	l, (ix+6)
+	push	hl
+	call	___udivpsi3
+	pop	bc
+	pop	bc
+	ld	a, l
+	pop	ix
+	ret
+	.size	___udivqi3, .-___udivqi3
+
+___umodqi3:
+	push	ix
+	ld	ix, 0
+	add	ix, sp
+	ld	hl, 0
+	ld	l, (ix+9)
+	push	hl
+	ld	hl, 0
+	ld	l, (ix+6)
+	push	hl
+	call	___umodpsi3
+	pop	bc
+	pop	bc
+	ld	a, l
+	pop	ix
+	ret
+	.size	___umodqi3, .-___umodqi3
+
+___divqi3:
+	push	ix
+	ld	ix, 0
+	add	ix, sp
+	ld	a, (ix+9)
+	ld	l, a
+	rla
+	sbc	a, a
+	ld	h, a
+	push	hl
+	ld	iy, 0
+	add	iy, sp
+	ld	(iy+2), a
+	ld	a, (ix+6)
+	ld	l, a
+	rla
+	sbc	a, a
+	ld	h, a
+	push	hl
+	ld	iy, 0
+	add	iy, sp
+	ld	(iy+2), a
+	call	___divpsi3
+	pop	bc
+	pop	bc
+	ld	a, l
+	pop	ix
+	ret
+	.size	___divqi3, .-___divqi3
+
+___modqi3:
+	push	ix
+	ld	ix, 0
+	add	ix, sp
+	ld	a, (ix+9)
+	ld	l, a
+	rla
+	sbc	a, a
+	ld	h, a
+	push	hl
+	ld	iy, 0
+	add	iy, sp
+	ld	(iy+2), a
+	ld	a, (ix+6)
+	ld	l, a
+	rla
+	sbc	a, a
+	ld	h, a
+	push	hl
+	ld	iy, 0
+	add	iy, sp
+	ld	(iy+2), a
+	call	___modpsi3
+	pop	bc
+	pop	bc
+	ld	a, l
+	pop	ix
+	ret
+	.size	___modqi3, .-___modqi3
+#endif
+
+; =========================================================================
+; Signed 64-bit division & modulo: ___divdi3, ___moddi3
+;   ABI: sret at (ix+6..8), a at (ix+9..16), b at (ix+18..25)
+;   Wraps ___udivdi3 / ___umoddi3.
+; =========================================================================
+#ifdef L_divmoddi4
+	.globl	___divdi3
+	.globl	___moddi3
+	.type	___divdi3, @function
+	.type	___moddi3, @function
+
+; Negate 8 bytes at (iy+0..7)
+.Lneg64_iy:
+	or	a, a
+	ld	b, 8
+.Lneg64_loop:
+	ld	a, 0
+	sbc	a, (iy+0)
+	ld	(iy+0), a
+	inc	iy
+	djnz	.Lneg64_loop
+	ret
+
+___divdi3:
+	push	ix
+	ld	ix, 0
+	add	ix, sp
+	; Reserve 18 bytes for abs(b) (9B) and abs(a) (9B)
+	lea	hl, ix-18
+	ld	sp, hl
+	; Copy b -> (ix-9..ix-2)
+	ld	hl, (ix+18)
+	ld	(ix-9), hl
+	ld	hl, (ix+21)
+	ld	(ix-6), hl
+	ld.s	hl, (ix+24)
+	ld.s	(ix-3), hl
+	bit	7, (ix+25)
+	jr	z, .Ldiv64_pos_b
+	lea	iy, ix-9
+	call	.Lneg64_iy
+.Ldiv64_pos_b:
+	; Copy a -> (ix-18..ix-11)
+	ld	hl, (ix+9)
+	ld	(ix-18), hl
+	ld	hl, (ix+12)
+	ld	(ix-15), hl
+	ld.s	hl, (ix+15)
+	ld.s	(ix-12), hl
+	bit	7, (ix+16)
+	jr	z, .Ldiv64_pos_a
+	lea	iy, ix-18
+	call	.Lneg64_iy
+.Ldiv64_pos_a:
+	; Push sret
+	ld	hl, (ix+6)
+	push	hl
+	call	___udivdi3
+	pop	bc
+	; Negate *sret if sign(a) ^ sign(b)
+	ld	a, (ix+16)
+	xor	a, (ix+25)
+	bit	7, a
+	jr	z, .Ldiv64_done
+	ld	iy, (ix+6)
+	call	.Lneg64_iy
+.Ldiv64_done:
+	ld	hl, (ix+6)
+	ld	sp, ix
+	pop	ix
+	ret
+	.size	___divdi3, .-___divdi3
+
+___moddi3:
+	push	ix
+	ld	ix, 0
+	add	ix, sp
+	lea	hl, ix-18
+	ld	sp, hl
+	ld	hl, (ix+18)
+	ld	(ix-9), hl
+	ld	hl, (ix+21)
+	ld	(ix-6), hl
+	ld.s	hl, (ix+24)
+	ld.s	(ix-3), hl
+	bit	7, (ix+25)
+	jr	z, .Lmod64_pos_b
+	lea	iy, ix-9
+	call	.Lneg64_iy
+.Lmod64_pos_b:
+	ld	hl, (ix+9)
+	ld	(ix-18), hl
+	ld	hl, (ix+12)
+	ld	(ix-15), hl
+	ld.s	hl, (ix+15)
+	ld.s	(ix-12), hl
+	bit	7, (ix+16)
+	jr	z, .Lmod64_pos_a
+	lea	iy, ix-18
+	call	.Lneg64_iy
+.Lmod64_pos_a:
+	ld	hl, (ix+6)
+	push	hl
+	call	___umoddi3
+	pop	bc
+	bit	7, (ix+16)
+	jr	z, .Lmod64_done
+	ld	iy, (ix+6)
+	call	.Lneg64_iy
+.Lmod64_done:
+	ld	hl, (ix+6)
+	ld	sp, ix
+	pop	ix
+	ret
+	.size	___moddi3, .-___moddi3
+#endif
