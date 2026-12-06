@@ -673,7 +673,7 @@ frv-*-*linux*)
 	tm_file="$tm_file frv/elf-lib.h frv/frv-abi.h"
 	;;
 ez80-*-elf*)
-	tmake_file="$tmake_file ez80/t-ez80"
+	tmake_file="$tmake_file ez80/t-ez80 t-softfp-sfdf t-softfp"
 	;;
 ft32-*-elf)
 	tmake_file="ft32/t-ft32 t-softfp-sfdf t-softfp-excl t-softfp"

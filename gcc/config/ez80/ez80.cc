@@ -153,11 +153,13 @@ ez80_can_change_mode_class (machine_mode from, machine_mode to,
   if ((from == QImode || to == QImode)
       && reg_classes_intersect_p (rclass, INDEX_REGS))
     return false;
-  if ((from == PSImode && (to == SImode || to == DImode))
-      || (to == PSImode && (from == SImode || from == DImode)))
+  if ((from == PSImode
+       && (to == SImode || to == DImode || to == SFmode || to == DFmode))
+      || (to == PSImode
+	  && (from == SImode || from == DImode || from == SFmode || from == DFmode)))
     return false;
-  if ((from == DImode && to == SImode)
-      || (to == DImode && from == SImode))
+  if (((from == DImode || from == DFmode) && (to == SImode || to == SFmode))
+      || ((to == DImode || to == DFmode) && (from == SImode || from == SFmode)))
     return false;
   return true;
 }
@@ -577,9 +579,17 @@ ez80_output_movsi (rtx *operands)
       return "push\tbc\n\tpop\thl\n\tld\te, a";
     }
 
-  if (REG_P (dst) && CONST_INT_P (src))
+  if (REG_P (dst) && (CONST_INT_P (src) || CONST_DOUBLE_P (src)))
     {
-      unsigned HOST_WIDE_INT val = (unsigned HOST_WIDE_INT) INTVAL (src);
+      unsigned HOST_WIDE_INT val;
+      if (CONST_DOUBLE_P (src))
+	{
+	  long l;
+	  REAL_VALUE_TO_TARGET_SINGLE (*CONST_DOUBLE_REAL_VALUE (src), l);
+	  val = (unsigned HOST_WIDE_INT) (uint32_t) l;
+	}
+      else
+	val = (unsigned HOST_WIDE_INT) INTVAL (src);
       rtx ops[3];
       ops[0] = dst;
       ops[1] = GEN_INT (val & 0xffffffu);
@@ -673,9 +683,18 @@ ez80_output_movdi (rtx *operands)
   if (REG_P (dst) && REG_P (src))
     return "";
 
-  if (REG_P (dst) && CONST_INT_P (src))
+  if (REG_P (dst) && (CONST_INT_P (src) || CONST_DOUBLE_P (src)))
     {
-      unsigned HOST_WIDE_INT val = (unsigned HOST_WIDE_INT) INTVAL (src);
+      unsigned HOST_WIDE_INT val;
+      if (CONST_DOUBLE_P (src))
+	{
+	  long l[2];
+	  REAL_VALUE_TO_TARGET_DOUBLE (*CONST_DOUBLE_REAL_VALUE (src), l);
+	  val = ((unsigned HOST_WIDE_INT) (uint32_t) l[0])
+		| (((unsigned HOST_WIDE_INT) (uint32_t) l[1]) << 32);
+	}
+      else
+	val = (unsigned HOST_WIDE_INT) INTVAL (src);
       rtx ops[3];
       ops[0] = GEN_INT (val & 0xffffffu);
       ops[1] = GEN_INT ((val >> 24) & 0xffffffu);
@@ -724,7 +743,15 @@ ez80_output_push_si (rtx op)
 	return "push\tde\n\tpush\thl";
       return "push\thl\n\tld\tl, a\n\tex\t(sp), hl\n\tpush\tbc";
     }
-  unsigned HOST_WIDE_INT val = (unsigned HOST_WIDE_INT) INTVAL (op);
+  unsigned HOST_WIDE_INT val;
+  if (CONST_DOUBLE_P (op))
+    {
+      long l;
+      REAL_VALUE_TO_TARGET_SINGLE (*CONST_DOUBLE_REAL_VALUE (op), l);
+      val = (unsigned HOST_WIDE_INT) (uint32_t) l;
+    }
+  else
+    val = (unsigned HOST_WIDE_INT) INTVAL (op);
   rtx ops[2];
   ops[0] = GEN_INT ((val >> 24) & 0xffu);
   ops[1] = GEN_INT (val & 0xffffffu);
@@ -738,7 +765,16 @@ ez80_output_push_di (rtx op)
 {
   if (REG_P (op))
     return "push\tbc\n\tpush\tde\n\tpush\thl";
-  unsigned HOST_WIDE_INT val = (unsigned HOST_WIDE_INT) INTVAL (op);
+  unsigned HOST_WIDE_INT val;
+  if (CONST_DOUBLE_P (op))
+    {
+      long l[2];
+      REAL_VALUE_TO_TARGET_DOUBLE (*CONST_DOUBLE_REAL_VALUE (op), l);
+      val = ((unsigned HOST_WIDE_INT) (uint32_t) l[0])
+	    | (((unsigned HOST_WIDE_INT) (uint32_t) l[1]) << 32);
+    }
+  else
+    val = (unsigned HOST_WIDE_INT) INTVAL (op);
   rtx ops[3];
   ops[0] = GEN_INT ((val >> 48) & 0xffffu);
   ops[1] = GEN_INT ((val >> 24) & 0xffffffu);
