@@ -18,6 +18,9 @@
 (define_register_constraint "w" "PAIR_REGS"
   "Any 24-bit general register pair (@code{HL}, @code{DE}, @code{BC}).")
 
+(define_register_constraint "v" "WXY_REGS"
+  "Any 24-bit register pair or index register (@code{HL}, @code{DE}, @code{BC}, @code{IX}, @code{IY}).")
+
 (define_register_constraint "x" "IX_REGS"
   "The 24-bit index register @code{IX}.")
 
@@ -32,6 +35,15 @@
 
 (define_register_constraint "z" "ADDR_REGS"
   "Base address registers (@code{HL}, @code{IX}, @code{IY}).")
+
+(define_register_constraint "j" "EHL_REGS"
+  "The 32-bit register pair @code{E:HL}.")
+
+(define_register_constraint "k" "ABC_REGS"
+  "The 32-bit register pair @code{A:BC}.")
+
+(define_register_constraint "t" "SI_REGS"
+  "Any 32-bit register pair (@code{E:HL} or @code{A:BC}).")
 
 ;; Immediate constraints
 

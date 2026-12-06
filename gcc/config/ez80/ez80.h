@@ -109,10 +109,10 @@
 
 /* Register Basics.  */
 
-#define REG_A      0
-#define REG_HL     1
-#define REG_DE     4
-#define REG_BC     7
+#define REG_HL     0
+#define REG_DE     3
+#define REG_BC     6
+#define REG_A      9
 #define REG_IX     10
 #define REG_IY     13
 #define REG_SP     16
@@ -129,10 +129,10 @@
 #define FLAGS_REGNUM              REG_FLAGS
 
 #define REGISTER_NAMES						\
-  { "a",							\
-    "l", "h", "hlu",						\
+  { "l", "h", "hlu",						\
     "e", "d", "deu",						\
     "c", "b", "bcu",						\
+    "a",							\
     "ixl", "ixh", "ixu",					\
     "iyl", "iyh", "iyu",					\
     "spl", "sph", "spu",					\
@@ -145,10 +145,10 @@
    Standalone QImode allocation to those slots is forbidden in
    TARGET_HARD_REGNO_MODE_OK.  */
 #define FIXED_REGISTERS						\
-  { 0,								\
+  { 0, 0, 0,							\
     0, 0, 0,							\
     0, 0, 0,							\
-    0, 0, 0,							\
+    0,								\
     0, 0, 0,							\
     0, 0, 0,							\
     1, 1, 1,							\
@@ -160,10 +160,10 @@
    Caller-saved: A, HL, DE, BC, IY.
    Callee-saved: IX (hard frame pointer).  */
 #define CALL_USED_REGISTERS					\
-  { 1,								\
+  { 1, 1, 1,							\
     1, 1, 1,							\
     1, 1, 1,							\
-    1, 1, 1,							\
+    1,								\
     0, 0, 0,							\
     1, 1, 1,							\
     1, 1, 1,							\
@@ -172,10 +172,10 @@
     1 }
 
 #define REG_ALLOC_ORDER						\
-  { 1, 2, 3,    /* HL */					\
-    4, 5, 6,    /* DE */					\
-    7, 8, 9,    /* BC */					\
-    0,          /* A  */					\
+  { 0, 1, 2,    /* HL */					\
+    3, 4, 5,    /* DE */					\
+    6, 7, 8,    /* BC */					\
+    9,          /* A  */					\
     13, 14, 15, /* IY */					\
     10, 11, 12, /* IX */					\
     16, 17, 18, /* SP */					\
@@ -194,11 +194,15 @@ enum reg_class
   HL_REGS,
   DE_REGS,
   BC_REGS,
+  EHL_REGS,
+  ABC_REGS,
+  SI_REGS,
   QI_REGS,
   PAIR_REGS,
   IX_REGS,
   IY_REGS,
   INDEX_REGS,
+  WXY_REGS,
   SP_REGS,
   ADDR_REGS,
   GENERAL_REGS,
@@ -215,11 +219,15 @@ enum reg_class
     "HL_REGS",							\
     "DE_REGS",							\
     "BC_REGS",							\
+    "EHL_REGS",							\
+    "ABC_REGS",							\
+    "SI_REGS",							\
     "QI_REGS",							\
     "PAIR_REGS",						\
     "IX_REGS",							\
     "IY_REGS",							\
     "INDEX_REGS",						\
+    "WXY_REGS",							\
     "SP_REGS",							\
     "ADDR_REGS",						\
     "GENERAL_REGS",						\
@@ -228,17 +236,21 @@ enum reg_class
 
 #define REG_CLASS_CONTENTS					\
   { { 0x00000000 }, /* NO_REGS      */				\
-    { 0x00000001 }, /* A_REGS       */				\
-    { 0x0000000e }, /* HL_REGS      */				\
-    { 0x00000070 }, /* DE_REGS      */				\
-    { 0x00000380 }, /* BC_REGS      */				\
-    { 0x000001b7 }, /* QI_REGS      */				\
-    { 0x000003fe }, /* PAIR_REGS    */				\
+    { 0x00000200 }, /* A_REGS       */				\
+    { 0x00000007 }, /* HL_REGS      */				\
+    { 0x00000038 }, /* DE_REGS      */				\
+    { 0x000001c0 }, /* BC_REGS      */				\
+    { 0x0000000f }, /* EHL_REGS     */				\
+    { 0x000003c0 }, /* ABC_REGS     */				\
+    { 0x000003cf }, /* SI_REGS      */				\
+    { 0x000002db }, /* QI_REGS      */				\
+    { 0x000001ff }, /* PAIR_REGS    */				\
     { 0x00001c00 }, /* IX_REGS      */				\
     { 0x0000e000 }, /* IY_REGS      */				\
     { 0x0000fc00 }, /* INDEX_REGS   */				\
+    { 0x0000fdff }, /* WXY_REGS     */				\
     { 0x00070000 }, /* SP_REGS      */				\
-    { 0x01f8fc0e }, /* ADDR_REGS    */				\
+    { 0x0000fc07 }, /* ADDR_REGS    */				\
     { 0x01ffffff }, /* GENERAL_REGS */				\
     { 0x02000000 }, /* CC_REGS      */				\
     { 0x03ffffff }  /* ALL_REGS     */				\
@@ -246,9 +258,9 @@ enum reg_class
 
 #define REGNO_REG_CLASS(REGNO)					\
   ((REGNO) == REG_A ? A_REGS					\
-   : (REGNO) >= 1 && (REGNO) <= 3 ? HL_REGS			\
-   : (REGNO) >= 4 && (REGNO) <= 6 ? DE_REGS			\
-   : (REGNO) >= 7 && (REGNO) <= 9 ? BC_REGS			\
+   : (REGNO) <= 2 ? HL_REGS					\
+   : (REGNO) >= 3 && (REGNO) <= 5 ? DE_REGS			\
+   : (REGNO) >= 6 && (REGNO) <= 8 ? BC_REGS			\
    : (REGNO) >= 10 && (REGNO) <= 12 ? IX_REGS			\
    : (REGNO) >= 13 && (REGNO) <= 15 ? IY_REGS			\
    : (REGNO) >= 16 && (REGNO) <= 18 ? SP_REGS			\
@@ -256,6 +268,8 @@ enum reg_class
    : GENERAL_REGS)
 
 #define BASE_REG_CLASS  ADDR_REGS
+#define MODE_CODE_BASE_REG_CLASS(MODE, AS, OUTER_CODE, INDEX_CODE) \
+  ((OUTER_CODE) == PLUS ? INDEX_REGS : ADDR_REGS)
 #define INDEX_REG_CLASS NO_REGS
 
 #define HARD_REGNO_OK_FOR_BASE_P(NUM)				\
@@ -344,5 +358,7 @@ enum reg_class
   fprintf ((FILE), "\t.dw24\t.L%d\n", (VALUE))
 
 #define NO_FUNCTION_CSE 1
+
+#define DWARF2_ADDR_SIZE 4
 
 #endif /* GCC_EZ80_H */

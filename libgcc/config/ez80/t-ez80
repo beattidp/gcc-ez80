@@ -1,1 +1,30 @@
-# Makefile fragment for eZ80 libgcc (populated in Phase 3).
+# Makefile fragment for eZ80 libgcc.
+
+LIB1ASMSRC = ez80/lib1funcs.S
+LIB1ASMFUNCS = \
+	_mulpsi3 \
+	_udivmodpsi4 \
+	_mulsi3 \
+	_udivmodsi4 \
+	_ashldi3 \
+	_lshrdi3 \
+	_ashrdi3
+
+HOST_LIBGCC2_CFLAGS += -Os -Dinhibit_libc
+
+# Exclude floating-point, complex, and EH routines until Phase 5/6.
+LIB2FUNCS_EXCLUDE = \
+	_mulsc3 _muldc3 _mulxc3 _multc3 \
+	_divsc3 _divdc3 _divxc3 _divtc3 \
+	_powisf2 _powidf2 _powixf2 _powitf2 \
+	_fixsfdi _fixdfdi _fixxfdi _fixtfdi \
+	_fixunssfsi _fixunsdfsi _fixunsxfsi _fixunstfsi \
+	_fixunssfdi _fixunsdfdi _fixunsxfdi _fixunstfdi \
+	_floatdisf _floatdidf _floatdixf _floatditf \
+	_floatundisf _floatundidf _floatundixf _floatunditf \
+	_absvdi2 _bswapdi2 _mulvdi3 _divdi3 _moddi3 _divmoddi4 \
+	_ashldi3 _lshrdi3 _ashrdi3
+
+LIB2ADDEH =
+LIB2ADDEHSTATIC =
+LIB2ADDEHSHARED =

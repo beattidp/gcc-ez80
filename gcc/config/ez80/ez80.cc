@@ -32,6 +32,9 @@
 #include "expr.h"
 #include "builtins.h"
 #include "opts.h"
+#include "fold-const.h"
+#include "gimple-expr.h"
+#include "gimplify.h"
 
 /* This file should be included last.  */
 #include "target-def.h"
@@ -101,9 +104,9 @@ ez80_hard_regno_mode_ok (unsigned int regno, machine_mode mode)
     {
     case E_QImode:
       return (regno == REG_A
-	      || regno == 1 || regno == 2
-	      || regno == 4 || regno == 5
-	      || regno == 7 || regno == 8);
+	      || regno == 0 || regno == 1
+	      || regno == 3 || regno == 4
+	      || regno == 6 || regno == 7);
 
     case E_HImode:
     case E_PSImode:
@@ -118,8 +121,8 @@ ez80_hard_regno_mode_ok (unsigned int regno, machine_mode mode)
 
     case E_SImode:
     case E_SFmode:
-      /* E:HL spans [1,2,3,4]; C:DE spans [4,5,6,7].  */
-      return regno == REG_HL || regno == REG_DE;
+      /* E:HL spans [0,1,2,3]; A:BC spans [6,7,8,9].  */
+      return regno == REG_HL || regno == REG_BC;
 
     case E_DImode:
     case E_DFmode:
@@ -149,6 +152,12 @@ ez80_can_change_mode_class (machine_mode from, machine_mode to,
     return true;
   if ((from == QImode || to == QImode)
       && reg_classes_intersect_p (rclass, INDEX_REGS))
+    return false;
+  if ((from == PSImode && (to == SImode || to == DImode))
+      || (to == PSImode && (from == SImode || from == DImode)))
+    return false;
+  if ((from == DImode && to == SImode)
+      || (to == DImode && from == SImode))
     return false;
   return true;
 }
@@ -323,7 +332,11 @@ ez80_addr_space_legitimate_address_p (machine_mode mode ATTRIBUTE_UNUSED,
       && ez80_reg_ok_for_disp_p (XEXP (x, 0), strict))
     {
       HOST_WIDE_INT off = INTVAL (XEXP (x, 1));
-      return IN_RANGE (off, -128, 125);
+      int sz = (mode == VOIDmode || mode == BLKmode)
+	       ? 4
+	       : (int) GET_MODE_SIZE (mode);
+      int max_off = 127 - (sz > 1 ? sz - 1 : 0);
+      return IN_RANGE (off, -128, max_off);
     }
 
   if (CONSTANT_ADDRESS_P (x))
@@ -378,6 +391,22 @@ ez80_function_arg (cumulative_args_t, const function_arg_info &)
 static void
 ez80_function_arg_advance (cumulative_args_t, const function_arg_info &)
 {
+}
+
+static tree
+ez80_gimplify_va_arg_expr (tree valist, tree type, gimple_seq *pre_p,
+			   gimple_seq *post_p ATTRIBUTE_UNUSED)
+{
+  HOST_WIDE_INT size = int_size_in_bytes (type);
+  if (size <= 0)
+    return std_gimplify_va_arg_expr (valist, type, pre_p, post_p);
+
+  HOST_WIDE_INT rsize = ((size + 2) / 3) * 3;
+  tree addr = create_tmp_var (ptr_type_node, "va_addr");
+  gimplify_assign (addr, valist, pre_p);
+  tree next = fold_build_pointer_plus_hwi (addr, rsize);
+  gimplify_assign (valist, next, pre_p);
+  return build_va_arg_indirect_ref (fold_convert (build_pointer_type (type), addr));
 }
 
 /* Frame pointer, elimination, prologue & epilogue.  */
@@ -468,11 +497,11 @@ const char *
 ez80_output_push_qi (rtx op)
 {
   unsigned int regno = REGNO (op);
-  if (regno == 1)
+  if (regno == REG_HL)
     return "push\thl";
-  if (regno == 4)
+  if (regno == REG_DE)
     return "push\tde";
-  if (regno == 7)
+  if (regno == REG_BC)
     return "push\tbc";
   return "push\thl\n\tld\tl, %0\n\tex\t(sp), hl";
 }
@@ -508,6 +537,253 @@ ez80_output_psi_bitwise (const char *op_mnemonic)
 	    "pop\thl",
 	    op_mnemonic, op_mnemonic, op_mnemonic);
   return buf;
+}
+
+static bool
+ez80_mem_is_hl_p (rtx mem)
+{
+  rtx addr = XEXP (mem, 0);
+  return REG_P (addr) && REGNO (addr) == REG_HL;
+}
+
+static bool
+ez80_mem_is_indexed_p (rtx mem)
+{
+  rtx addr = XEXP (mem, 0);
+  if (REG_P (addr))
+    return REGNO (addr) == REG_IX || REGNO (addr) == REG_IY;
+  if (GET_CODE (addr) == PLUS && REG_P (XEXP (addr, 0))
+      && CONST_INT_P (XEXP (addr, 1)))
+    {
+      unsigned int r = REGNO (XEXP (addr, 0));
+      return r == REG_IX || r == REG_IY;
+    }
+  return false;
+}
+
+const char *
+ez80_output_movsi (rtx *operands)
+{
+  rtx dst = operands[0];
+  rtx src = operands[1];
+
+  if (REG_P (dst) && REG_P (src))
+    {
+      if (REGNO (dst) == REGNO (src))
+	return "";
+      if (REGNO (dst) == REG_BC && REGNO (src) == REG_HL)
+	return "push\thl\n\tpop\tbc\n\tld\ta, e";
+      return "push\tbc\n\tpop\thl\n\tld\te, a";
+    }
+
+  if (REG_P (dst) && CONST_INT_P (src))
+    {
+      unsigned HOST_WIDE_INT val = (unsigned HOST_WIDE_INT) INTVAL (src);
+      rtx ops[3];
+      ops[0] = dst;
+      ops[1] = GEN_INT (val & 0xffffffu);
+      ops[2] = GEN_INT ((val >> 24) & 0xffu);
+      if (REGNO (dst) == REG_HL)
+	output_asm_insn ("ld\thl, %1\n\tld\te, %2", ops);
+      else
+	output_asm_insn ("ld\tbc, %1\n\tld\ta, %2", ops);
+      return "";
+    }
+
+  if (REG_P (dst) && MEM_P (src))
+    {
+      bool is_hl = (REGNO (dst) == REG_HL);
+      if (ez80_mem_is_hl_p (src))
+	{
+	  if (is_hl)
+	    return "inc\thl\n\tinc\thl\n\tinc\thl\n\t"
+		   "ld\te, (hl)\n\t"
+		   "dec\thl\n\tdec\thl\n\tdec\thl\n\t"
+		   "ld\thl, (hl)";
+	  return "ld\tbc, (hl)\n\t"
+		 "inc\thl\n\tinc\thl\n\tinc\thl\n\t"
+		 "ld\ta, (hl)\n\t"
+		 "dec\thl\n\tdec\thl\n\tdec\thl";
+	}
+      rtx ops[2];
+      ops[0] = adjust_address_nv (src, PSImode, 0);
+      ops[1] = adjust_address_nv (src, QImode, 3);
+      if (ez80_mem_is_indexed_p (src))
+	{
+	  if (is_hl)
+	    output_asm_insn ("ld\thl, %0\n\tld\te, %1", ops);
+	  else
+	    output_asm_insn ("ld\tbc, %0\n\tld\ta, %1", ops);
+	}
+      else
+	{
+	  if (is_hl)
+	    output_asm_insn ("push\taf\n\tld\ta, %1\n\tld\te, a\n\tpop\taf\n\tld\thl, %0", ops);
+	  else
+	    output_asm_insn ("ld\tbc, %0\n\tld\ta, %1", ops);
+	}
+      return "";
+    }
+
+  if (MEM_P (dst) && REG_P (src))
+    {
+      bool is_hl = (REGNO (src) == REG_HL);
+      if (ez80_mem_is_hl_p (dst))
+	{
+	  if (is_hl)
+	    return "ld\t(hl), hl\n\t"
+		   "inc\thl\n\tinc\thl\n\tinc\thl\n\t"
+		   "ld\t(hl), e\n\t"
+		   "dec\thl\n\tdec\thl\n\tdec\thl";
+	  return "ld\t(hl), bc\n\t"
+		 "inc\thl\n\tinc\thl\n\tinc\thl\n\t"
+		 "ld\t(hl), a\n\t"
+		 "dec\thl\n\tdec\thl\n\tdec\thl";
+	}
+      rtx ops[2];
+      ops[0] = adjust_address_nv (dst, PSImode, 0);
+      ops[1] = adjust_address_nv (dst, QImode, 3);
+      if (ez80_mem_is_indexed_p (dst))
+	{
+	  if (is_hl)
+	    output_asm_insn ("ld\t%0, hl\n\tld\t%1, e", ops);
+	  else
+	    output_asm_insn ("ld\t%0, bc\n\tld\t%1, a", ops);
+	}
+      else
+	{
+	  if (is_hl)
+	    output_asm_insn ("ld\t%0, hl\n\tpush\taf\n\tld\ta, e\n\tld\t%1, a\n\tpop\taf", ops);
+	  else
+	    output_asm_insn ("ld\t%0, bc\n\tld\t%1, a", ops);
+	}
+      return "";
+    }
+
+  gcc_unreachable ();
+}
+
+const char *
+ez80_output_movdi (rtx *operands)
+{
+  rtx dst = operands[0];
+  rtx src = operands[1];
+
+  if (REG_P (dst) && REG_P (src))
+    return "";
+
+  if (REG_P (dst) && CONST_INT_P (src))
+    {
+      unsigned HOST_WIDE_INT val = (unsigned HOST_WIDE_INT) INTVAL (src);
+      rtx ops[3];
+      ops[0] = GEN_INT (val & 0xffffffu);
+      ops[1] = GEN_INT ((val >> 24) & 0xffffffu);
+      ops[2] = GEN_INT ((val >> 48) & 0xffffu);
+      output_asm_insn ("ld\thl, %0\n\tld\tde, %1\n\tld.s\tbc, %2", ops);
+      return "";
+    }
+
+  if (REG_P (dst) && MEM_P (src))
+    {
+      if (ez80_mem_is_hl_p (src))
+	return "push\tiy\n\tpush\thl\n\tpop\tiy\n\t"
+	       "ld\thl, (iy+0)\n\tld\tde, (iy+3)\n\tld.s\tbc, (iy+6)\n\t"
+	       "pop\tiy";
+      rtx ops[3];
+      ops[0] = adjust_address_nv (src, PSImode, 0);
+      ops[1] = adjust_address_nv (src, PSImode, 3);
+      ops[2] = adjust_address_nv (src, HImode, 6);
+      output_asm_insn ("ld\thl, %0\n\tld\tde, %1\n\tld.s\tbc, %2", ops);
+      return "";
+    }
+
+  if (MEM_P (dst) && REG_P (src))
+    {
+      if (ez80_mem_is_hl_p (dst))
+	return "push\tiy\n\tpush\thl\n\tpop\tiy\n\t"
+	       "ld\t(iy+0), hl\n\tld\t(iy+3), de\n\tld.s\t(iy+6), bc\n\t"
+	       "pop\tiy";
+      rtx ops[3];
+      ops[0] = adjust_address_nv (dst, PSImode, 0);
+      ops[1] = adjust_address_nv (dst, PSImode, 3);
+      ops[2] = adjust_address_nv (dst, HImode, 6);
+      output_asm_insn ("ld\t%0, hl\n\tld\t%1, de\n\tld.s\t%2, bc", ops);
+      return "";
+    }
+
+  gcc_unreachable ();
+}
+
+const char *
+ez80_output_push_si (rtx op)
+{
+  if (REG_P (op))
+    {
+      if (REGNO (op) == REG_HL)
+	return "push\tde\n\tpush\thl";
+      return "push\thl\n\tld\tl, a\n\tex\t(sp), hl\n\tpush\tbc";
+    }
+  unsigned HOST_WIDE_INT val = (unsigned HOST_WIDE_INT) INTVAL (op);
+  rtx ops[2];
+  ops[0] = GEN_INT ((val >> 24) & 0xffu);
+  ops[1] = GEN_INT (val & 0xffffffu);
+  output_asm_insn ("push\thl\n\tld\thl, %0\n\tex\t(sp), hl\n\t"
+		   "push\thl\n\tld\thl, %1\n\tex\t(sp), hl", ops);
+  return "";
+}
+
+const char *
+ez80_output_push_di (rtx op)
+{
+  if (REG_P (op))
+    return "push\tbc\n\tpush\tde\n\tpush\thl";
+  unsigned HOST_WIDE_INT val = (unsigned HOST_WIDE_INT) INTVAL (op);
+  rtx ops[3];
+  ops[0] = GEN_INT ((val >> 48) & 0xffffu);
+  ops[1] = GEN_INT ((val >> 24) & 0xffffffu);
+  ops[2] = GEN_INT (val & 0xffffffu);
+  output_asm_insn ("push\thl\n\tld\thl, %0\n\tex\t(sp), hl\n\t"
+		   "push\thl\n\tld\thl, %1\n\tex\t(sp), hl\n\t"
+		   "push\thl\n\tld\thl, %2\n\tex\t(sp), hl", ops);
+  return "";
+}
+
+const char *
+ez80_output_si_bitwise (const char *op_mnemonic)
+{
+  static char buf[320];
+  snprintf (buf, sizeof (buf),
+	    "ld\td, a\n\t"
+	    "push\thl\n\t"
+	    "push\tbc\n\t"
+	    "ld\tiy, 0\n\t"
+	    "add\tiy, sp\n\t"
+	    "ld\ta, (iy+3)\n\t%s\ta, (iy+0)\n\tld\t(iy+3), a\n\t"
+	    "ld\ta, (iy+4)\n\t%s\ta, (iy+1)\n\tld\t(iy+4), a\n\t"
+	    "ld\ta, (iy+5)\n\t%s\ta, (iy+2)\n\tld\t(iy+5), a\n\t"
+	    "pop\tbc\n\t"
+	    "pop\thl\n\t"
+	    "ld\ta, e\n\t%s\ta, d\n\tld\te, a\n\t"
+	    "ld\ta, d",
+	    op_mnemonic, op_mnemonic, op_mnemonic, op_mnemonic);
+  return buf;
+}
+
+const char *
+ez80_output_addpsi_xy_imm (rtx *operands)
+{
+  unsigned int dst = REGNO (operands[0]);
+  if (dst == REG_HL)
+    return "push\tde\n\tld\tde, %2\n\tlea\thl, %1+0\n\tadd\thl, de\n\tpop\tde";
+  if (dst == REG_DE)
+    return "push\thl\n\tld\thl, %2\n\tlea\tde, %1+0\n\tadd\thl, de\n\tex\tde, hl\n\tpop\thl";
+  if (dst == REG_BC)
+    return "push\thl\n\tpush\tde\n\tld\thl, %2\n\tlea\tde, %1+0\n\tadd\thl, de\n\tpush\thl\n\tpop\tbc\n\tpop\tde\n\tpop\thl";
+  if (dst == REG_IY)
+    return "push\tde\n\tld\tiy, %2\n\tlea\tde, %1+0\n\tadd\tiy, de\n\tpop\tde";
+  if (dst == REG_IX)
+    return "push\tde\n\tld\tix, %2\n\tlea\tde, %1+0\n\tadd\tix, de\n\tpop\tde";
+  gcc_unreachable ();
 }
 
 const char *
@@ -600,6 +876,9 @@ ez80_output_cbranch (enum rtx_code code, rtx label ATTRIBUTE_UNUSED)
 
 #undef  TARGET_FUNCTION_ARG_ADVANCE
 #define TARGET_FUNCTION_ARG_ADVANCE ez80_function_arg_advance
+
+#undef  TARGET_GIMPLIFY_VA_ARG_EXPR
+#define TARGET_GIMPLIFY_VA_ARG_EXPR ez80_gimplify_va_arg_expr
 
 #undef  TARGET_FRAME_POINTER_REQUIRED
 #define TARGET_FRAME_POINTER_REQUIRED ez80_frame_pointer_required
