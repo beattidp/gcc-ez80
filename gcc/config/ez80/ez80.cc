@@ -350,7 +350,8 @@ ez80_addr_space_legitimate_address_p (machine_mode mode ATTRIBUTE_UNUSED,
 static bool
 ez80_return_in_memory (const_tree type, const_tree fntype ATTRIBUTE_UNUSED)
 {
-  if (AGGREGATE_TYPE_P (type))
+  if (AGGREGATE_TYPE_P (type) || TREE_CODE (type) == COMPLEX_TYPE
+      || VECTOR_TYPE_P (type))
     return true;
   HOST_WIDE_INT size = int_size_in_bytes (type);
   return size == -1 || size > 4;
