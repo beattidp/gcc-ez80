@@ -78,6 +78,28 @@ ez80_scalar_mode_supported_p (scalar_mode mode)
 }
 
 static bool
+ez80_bitint_type_info (int n, struct bitint_info *info)
+{
+  if (n <= 8)
+    info->limb_mode = QImode;
+  else if (n <= 16)
+    info->limb_mode = HImode;
+  else if (n <= 24)
+    info->limb_mode = PSImode;
+  else if (n <= 32)
+    info->limb_mode = SImode;
+  else if (n <= 64)
+    info->limb_mode = DImode;
+  else
+    info->limb_mode = SImode;
+
+  info->abi_limb_mode = info->limb_mode;
+  info->big_endian = false;
+  info->extended = false;
+  return true;
+}
+
+static bool
 ez80_valid_pointer_mode (scalar_int_mode mode)
 {
   return mode == PSImode;
@@ -873,6 +895,9 @@ ez80_output_cbranch (enum rtx_code code, rtx label ATTRIBUTE_UNUSED)
 
 #undef  TARGET_SCALAR_MODE_SUPPORTED_P
 #define TARGET_SCALAR_MODE_SUPPORTED_P ez80_scalar_mode_supported_p
+
+#undef  TARGET_C_BITINT_TYPE_INFO
+#define TARGET_C_BITINT_TYPE_INFO ez80_bitint_type_info
 
 #undef  TARGET_VALID_POINTER_MODE
 #define TARGET_VALID_POINTER_MODE ez80_valid_pointer_mode
