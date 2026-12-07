@@ -641,8 +641,10 @@ ___ashldi3:
 	ld	(iy+0), hl
 	ld	hl, (ix+12)
 	ld	(iy+3), hl
-	ld.s	hl, (ix+15)
-	ld.s	(iy+6), hl
+	ld	l, (ix+15)
+	ld	h, (ix+16)
+	ld	(iy+6), l
+	ld	(iy+7), h
 	ld	a, (ix+18)
 	and	a, 63
 	jr	z, .Lashl64_done
@@ -676,8 +678,10 @@ ___lshrdi3:
 	ld	(iy+0), hl
 	ld	hl, (ix+12)
 	ld	(iy+3), hl
-	ld.s	hl, (ix+15)
-	ld.s	(iy+6), hl
+	ld	l, (ix+15)
+	ld	h, (ix+16)
+	ld	(iy+6), l
+	ld	(iy+7), h
 	ld	a, (ix+18)
 	and	a, 63
 	jr	z, .Llshr64_done
@@ -711,8 +715,10 @@ ___ashrdi3:
 	ld	(iy+0), hl
 	ld	hl, (ix+12)
 	ld	(iy+3), hl
-	ld.s	hl, (ix+15)
-	ld.s	(iy+6), hl
+	ld	l, (ix+15)
+	ld	h, (ix+16)
+	ld	(iy+6), l
+	ld	(iy+7), h
 	ld	a, (ix+18)
 	and	a, 63
 	jr	z, .Lashr64_done
@@ -752,10 +758,12 @@ ___udivhi3:
 	ld	ix, 0
 	add	ix, sp
 	ld	hl, 0
-	ld.s	hl, (ix+9)
+	ld	l, (ix+9)
+	ld	h, (ix+10)
 	push	hl
 	ld	hl, 0
-	ld.s	hl, (ix+6)
+	ld	l, (ix+6)
+	ld	h, (ix+7)
 	push	hl
 	call	___udivpsi3
 	pop	bc
@@ -769,10 +777,12 @@ ___umodhi3:
 	ld	ix, 0
 	add	ix, sp
 	ld	hl, 0
-	ld.s	hl, (ix+9)
+	ld	l, (ix+9)
+	ld	h, (ix+10)
 	push	hl
 	ld	hl, 0
-	ld.s	hl, (ix+6)
+	ld	l, (ix+6)
+	ld	h, (ix+7)
 	push	hl
 	call	___umodpsi3
 	pop	bc
@@ -982,8 +992,10 @@ ___divdi3:
 	ld	(ix-9), hl
 	ld	hl, (ix+21)
 	ld	(ix-6), hl
-	ld.s	hl, (ix+24)
-	ld.s	(ix-3), hl
+	ld	l, (ix+24)
+	ld	h, (ix+25)
+	ld	(ix-3), l
+	ld	(ix-2), h
 	bit	7, (ix+25)
 	jr	z, .Ldiv64_pos_b
 	lea	iy, ix-9
@@ -994,8 +1006,10 @@ ___divdi3:
 	ld	(ix-18), hl
 	ld	hl, (ix+12)
 	ld	(ix-15), hl
-	ld.s	hl, (ix+15)
-	ld.s	(ix-12), hl
+	ld	l, (ix+15)
+	ld	h, (ix+16)
+	ld	(ix-12), l
+	ld	(ix-11), h
 	bit	7, (ix+16)
 	jr	z, .Ldiv64_pos_a
 	lea	iy, ix-18
@@ -1030,8 +1044,10 @@ ___moddi3:
 	ld	(ix-9), hl
 	ld	hl, (ix+21)
 	ld	(ix-6), hl
-	ld.s	hl, (ix+24)
-	ld.s	(ix-3), hl
+	ld	l, (ix+24)
+	ld	h, (ix+25)
+	ld	(ix-3), l
+	ld	(ix-2), h
 	bit	7, (ix+25)
 	jr	z, .Lmod64_pos_b
 	lea	iy, ix-9
@@ -1041,8 +1057,10 @@ ___moddi3:
 	ld	(ix-18), hl
 	ld	hl, (ix+12)
 	ld	(ix-15), hl
-	ld.s	hl, (ix+15)
-	ld.s	(ix-12), hl
+	ld	l, (ix+15)
+	ld	h, (ix+16)
+	ld	(ix-12), l
+	ld	(ix-11), h
 	bit	7, (ix+16)
 	jr	z, .Lmod64_pos_a
 	lea	iy, ix-18

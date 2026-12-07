@@ -730,7 +730,7 @@ ez80_output_movdi (rtx *operands)
       ops[0] = GEN_INT (val & 0xffffffu);
       ops[1] = GEN_INT ((val >> 24) & 0xffffffu);
       ops[2] = GEN_INT ((val >> 48) & 0xffffu);
-      output_asm_insn ("ld\thl, %0\n\tld\tde, %1\n\tld.s\tbc, %2", ops);
+      output_asm_insn ("ld\thl, %0\n\tld\tde, %1\n\tld\tbc, %2", ops);
       return "";
     }
 
@@ -738,27 +738,143 @@ ez80_output_movdi (rtx *operands)
     {
       if (ez80_mem_is_hl_p (src))
 	return "push\tiy\n\tpush\thl\n\tpop\tiy\n\t"
-	       "ld\thl, (iy+0)\n\tld\tde, (iy+3)\n\tld.s\tbc, (iy+6)\n\t"
+	       "ld\thl, (iy+0)\n\tld\tde, (iy+3)\n\tld\tc, (iy+6)\n\tld\tb, (iy+7)\n\t"
 	       "pop\tiy";
       rtx ops[3];
       ops[0] = adjust_address_nv (src, PSImode, 0);
       ops[1] = adjust_address_nv (src, PSImode, 3);
       ops[2] = adjust_address_nv (src, HImode, 6);
-      output_asm_insn ("ld\thl, %0\n\tld\tde, %1\n\tld.s\tbc, %2", ops);
-      return "";
+      output_asm_insn ("ld\thl, %0\n\tld\tde, %1", ops);
+      return ez80_output_movhi (gen_rtx_REG (HImode, REG_BC), ops[2]);
     }
 
   if (MEM_P (dst) && REG_P (src))
     {
       if (ez80_mem_is_hl_p (dst))
 	return "push\tiy\n\tpush\thl\n\tpop\tiy\n\t"
-	       "ld\t(iy+0), hl\n\tld\t(iy+3), de\n\tld.s\t(iy+6), bc\n\t"
+	       "ld\t(iy+0), hl\n\tld\t(iy+3), de\n\tld\t(iy+6), c\n\tld\t(iy+7), b\n\t"
 	       "pop\tiy";
       rtx ops[3];
       ops[0] = adjust_address_nv (dst, PSImode, 0);
       ops[1] = adjust_address_nv (dst, PSImode, 3);
       ops[2] = adjust_address_nv (dst, HImode, 6);
-      output_asm_insn ("ld\t%0, hl\n\tld\t%1, de\n\tld.s\t%2, bc", ops);
+      output_asm_insn ("ld\t%0, hl\n\tld\t%1, de", ops);
+      return ez80_output_movhi (ops[2], gen_rtx_REG (HImode, REG_BC));
+    }
+
+  gcc_unreachable ();
+}
+
+const char *
+ez80_output_movhi (rtx dst, rtx src)
+{
+  if (REG_P (dst) && MEM_P (src))
+    {
+      unsigned int regno = REGNO (dst);
+      if (ez80_mem_is_hl_p (src))
+	{
+	  if (regno == REG_DE)
+	    return "ld\te, (hl)\n\tinc\thl\n\tld\td, (hl)\n\tdec\thl";
+	  if (regno == REG_BC)
+	    return "ld\tc, (hl)\n\tinc\thl\n\tld\tb, (hl)\n\tdec\thl";
+	  if (regno == REG_HL)
+	    return "push\tde\n\tld\te, (hl)\n\tinc\thl\n\tld\td, (hl)\n\tex\tde, hl\n\tpop\tde";
+	  if (regno == REG_IX)
+	    return "push\tde\n\tld\te, (hl)\n\tinc\thl\n\tld\td, (hl)\n\tdec\thl\n\tpush\tde\n\tpop\tix\n\tpop\tde";
+	  if (regno == REG_IY)
+	    return "push\tde\n\tld\te, (hl)\n\tinc\thl\n\tld\td, (hl)\n\tdec\thl\n\tpush\tde\n\tpop\tiy\n\tpop\tde";
+	  gcc_unreachable ();
+	}
+
+      rtx ops[2];
+      ops[0] = adjust_address_nv (src, QImode, 0);
+      ops[1] = adjust_address_nv (src, QImode, 1);
+
+      if (CONSTANT_ADDRESS_P (XEXP (src, 0)))
+	{
+	  if (regno == REG_HL)
+	    output_asm_insn ("push\taf\n\tld\ta, %0\n\tld\tl, a\n\tld\ta, %1\n\tld\th, a\n\tpop\taf", ops);
+	  else if (regno == REG_DE)
+	    output_asm_insn ("push\taf\n\tld\ta, %0\n\tld\te, a\n\tld\ta, %1\n\tld\td, a\n\tpop\taf", ops);
+	  else if (regno == REG_BC)
+	    output_asm_insn ("push\taf\n\tld\ta, %0\n\tld\tc, a\n\tld\ta, %1\n\tld\tb, a\n\tpop\taf", ops);
+	  else if (regno == REG_IX)
+	    output_asm_insn ("push\taf\n\tpush\thl\n\tld\ta, %0\n\tld\tl, a\n\tld\ta, %1\n\tld\th, a\n\tex\t(sp), hl\n\tpop\tix\n\tpop\taf", ops);
+	  else if (regno == REG_IY)
+	    output_asm_insn ("push\taf\n\tpush\thl\n\tld\ta, %0\n\tld\tl, a\n\tld\ta, %1\n\tld\th, a\n\tex\t(sp), hl\n\tpop\tiy\n\tpop\taf", ops);
+	  else
+	    gcc_unreachable ();
+	  return "";
+	}
+
+      /* (IX+d) or (IY+d) */
+      if (regno == REG_HL)
+	output_asm_insn ("ld\tl, %0\n\tld\th, %1", ops);
+      else if (regno == REG_DE)
+	output_asm_insn ("ld\te, %0\n\tld\td, %1", ops);
+      else if (regno == REG_BC)
+	output_asm_insn ("ld\tc, %0\n\tld\tb, %1", ops);
+      else if (regno == REG_IX)
+	output_asm_insn ("push\thl\n\tld\tl, %0\n\tld\th, %1\n\tex\t(sp), hl\n\tpop\tix", ops);
+      else if (regno == REG_IY)
+	output_asm_insn ("push\thl\n\tld\tl, %0\n\tld\th, %1\n\tex\t(sp), hl\n\tpop\tiy", ops);
+      else
+	gcc_unreachable ();
+      return "";
+    }
+
+  if (MEM_P (dst) && REG_P (src))
+    {
+      unsigned int regno = REGNO (src);
+      if (ez80_mem_is_hl_p (dst))
+	{
+	  if (regno == REG_DE)
+	    return "ld\t(hl), e\n\tinc\thl\n\tld\t(hl), d\n\tdec\thl";
+	  if (regno == REG_BC)
+	    return "ld\t(hl), c\n\tinc\thl\n\tld\t(hl), b\n\tdec\thl";
+	  if (regno == REG_HL)
+	    return "push\tde\n\tpush\thl\n\tpop\tde\n\tld\t(hl), e\n\tinc\thl\n\tld\t(hl), d\n\tdec\thl\n\tpop\tde";
+	  if (regno == REG_IX)
+	    return "push\tde\n\tpush\tix\n\tpop\tde\n\tld\t(hl), e\n\tinc\thl\n\tld\t(hl), d\n\tdec\thl\n\tpop\tde";
+	  if (regno == REG_IY)
+	    return "push\tde\n\tpush\tiy\n\tpop\tde\n\tld\t(hl), e\n\tinc\thl\n\tld\t(hl), d\n\tdec\thl\n\tpop\tde";
+	  gcc_unreachable ();
+	}
+
+      rtx ops[2];
+      ops[0] = adjust_address_nv (dst, QImode, 0);
+      ops[1] = adjust_address_nv (dst, QImode, 1);
+
+      if (CONSTANT_ADDRESS_P (XEXP (dst, 0)))
+	{
+	  if (regno == REG_HL)
+	    output_asm_insn ("push\taf\n\tld\ta, l\n\tld\t%0, a\n\tld\ta, h\n\tld\t%1, a\n\tpop\taf", ops);
+	  else if (regno == REG_DE)
+	    output_asm_insn ("push\taf\n\tld\ta, e\n\tld\t%0, a\n\tld\ta, d\n\tld\t%1, a\n\tpop\taf", ops);
+	  else if (regno == REG_BC)
+	    output_asm_insn ("push\taf\n\tld\ta, c\n\tld\t%0, a\n\tld\ta, b\n\tld\t%1, a\n\tpop\taf", ops);
+	  else if (regno == REG_IX)
+	    output_asm_insn ("push\taf\n\tpush\tix\n\tex\t(sp), hl\n\tld\ta, l\n\tld\t%0, a\n\tld\ta, h\n\tld\t%1, a\n\tpop\thl\n\tpop\taf", ops);
+	  else if (regno == REG_IY)
+	    output_asm_insn ("push\taf\n\tpush\tiy\n\tex\t(sp), hl\n\tld\ta, l\n\tld\t%0, a\n\tld\ta, h\n\tld\t%1, a\n\tpop\thl\n\tpop\taf", ops);
+	  else
+	    gcc_unreachable ();
+	  return "";
+	}
+
+      /* (IX+d) or (IY+d) */
+      if (regno == REG_HL)
+	output_asm_insn ("ld\t%0, l\n\tld\t%1, h", ops);
+      else if (regno == REG_DE)
+	output_asm_insn ("ld\t%0, e\n\tld\t%1, d", ops);
+      else if (regno == REG_BC)
+	output_asm_insn ("ld\t%0, c\n\tld\t%1, b", ops);
+      else if (regno == REG_IX)
+	output_asm_insn ("push\tix\n\tex\t(sp), hl\n\tld\t%0, l\n\tld\t%1, h\n\tpop\thl", ops);
+      else if (regno == REG_IY)
+	output_asm_insn ("push\tiy\n\tex\t(sp), hl\n\tld\t%0, l\n\tld\t%1, h\n\tpop\thl", ops);
+      else
+	gcc_unreachable ();
       return "";
     }
 

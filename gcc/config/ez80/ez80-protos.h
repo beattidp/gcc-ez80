@@ -13,6 +13,7 @@ extern const char *ez80_output_cbranch (enum rtx_code code, rtx label);
 extern const char *ez80_output_push_qi (rtx op);
 extern const char *ez80_output_add_sp (rtx imm);
 extern const char *ez80_output_psi_bitwise (const char *op_mnemonic);
+extern const char *ez80_output_movhi (rtx dst, rtx src);
 extern const char *ez80_output_movsi (rtx *operands);
 extern const char *ez80_output_movdi (rtx *operands);
 extern const char *ez80_output_push_si (rtx op);
