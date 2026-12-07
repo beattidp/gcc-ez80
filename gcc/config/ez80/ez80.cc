@@ -512,15 +512,24 @@ ez80_output_push_qi (rtx op)
 const char *
 ez80_output_add_sp (rtx imm)
 {
+  static char buf[128];
   HOST_WIDE_INT n = INTVAL (imm);
   if (n == 0)
     return "";
-  if (n == 3)
-    return "pop\tbc";
-  if (n == 6)
-    return "pop\tbc\n\tpop\tbc";
-  if (n == 9)
-    return "pop\tbc\n\tpop\tbc\n\tpop\tbc";
+  if (n > 0 && n <= 12)
+    {
+      buf[0] = '\0';
+      for (HOST_WIDE_INT i = 0; i < n; i++)
+	strcat (buf, i == 0 ? "inc\tsp" : "\n\tinc\tsp");
+      return buf;
+    }
+  if (n < 0 && n >= -12)
+    {
+      buf[0] = '\0';
+      for (HOST_WIDE_INT i = 0; i < -n; i++)
+	strcat (buf, i == 0 ? "dec\tsp" : "\n\tdec\tsp");
+      return buf;
+    }
   return "ld\tiy, %2\n\tadd\tiy, sp\n\tld\tsp, iy";
 }
 
